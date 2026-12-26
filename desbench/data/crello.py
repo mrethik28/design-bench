@@ -76,6 +76,10 @@ def _label(features: Features, key: str, value: int) -> str | None:
     return None
 
 
+def _line_count(text_line: list[int]) -> int:
+    return max(text_line) + 1 if text_line else 0
+
+
 def row_to_design(row: dict, features: Features) -> Design:
     elements = []
     for i in range(row["length"]):
@@ -99,6 +103,7 @@ def row_to_design(row: dict, features: Features) -> Design:
                 if is_text
                 else None,
                 text_colors=list(row["text_color"][i]) if is_text else [],
+                line_count=_line_count(row["text_line"][i]) if is_text else 0,
             )
         )
 

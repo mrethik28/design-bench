@@ -40,6 +40,7 @@ class Element:
     font_size: float = 0.0
     text_align: str | None = None
     text_colors: list[str] = field(default_factory=list)  # per character
+    line_count: int = 0  # rendered lines of text
 
     @property
     def right(self) -> float:
