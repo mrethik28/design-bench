@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Environments
+.venv/
+venv/
+.env
+.env.*
+
+# Tooling caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Data, models, outputs (large / regenerable)
+/data/
+/outputs/
+/renders/
+*.parquet
+*.arrow
+*.ckpt
+*.pt
+*.safetensors
+wandb/
+
+# Hugging Face cache (if redirected locally)
+.hf_cache/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
