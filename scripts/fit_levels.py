@@ -18,7 +18,7 @@ import json
 import numpy as np
 
 from desbench.data import crello
-from desbench.metrics import alignment, levels, spacing
+from desbench.metrics import alignment, color, levels, spacing
 
 AREAS = {
     "arrangement": {
@@ -28,6 +28,10 @@ AREAS = {
     "spacing": {
         "measure": spacing.measure,
         "measures": ["edge_margin", "coverage", "gap_variety", "n_content"],
+    },
+    "color": {
+        "measure": color.measure,
+        "measures": ["chroma", "colorfulness", "n_colors"],
     },
 }
 MIN_WIDTH = 0.15  # width floor, as a share of the range real designs span

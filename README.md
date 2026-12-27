@@ -51,7 +51,8 @@ measurements sit to that level's targets.
 in a first round, color, fonts and imagery pulled ratings up by almost a full
 level on average. So each area is rated on a stripped-down view showing only
 what that area measures. For Arrangement that's a wireframe: text as dark
-blocks, photos as light boxes, tilt kept, no colors, fonts or decoration.
+blocks, photos as light boxes, tilt kept, no colors, fonts or decoration. For
+Color it's a mosaic: the design pixelated into big blocks, nothing readable.
 
 Composition is deliberately *not* in Tier 1. Its parts can be measured
 (balance, symmetry), but whether it works depends on what's in the images: a
@@ -93,11 +94,13 @@ to rank (A is better than B), like a reward model in RLHF.
 - [x] **Typography:** Integrity checks and style signals, fonts sorted into
   kinds via Google Fonts' categories (see below)
 
+- [x] **Color:** nearly-invisible-text check and level targets fitted from 24
+  mosaic ratings (see below)
+
 ### Now
-- [ ] **Color:** measurements and level ranges
+- [ ] **Integrity:** text collisions, text cut off; then combine everything
 
 ### Next
-- [ ] Integrity: text collisions, text cut off, contrast
 - [ ] Scoring: measurements → 21 scores per design
 - [ ] Composition measurements for Tier 2 (balance, symmetry, focal point, grouping)
 - [ ] Tier 2: damaged-pair generator, ranking model
@@ -181,6 +184,29 @@ from [Google Fonts' metadata](https://fonts.google.com/metadata/fonts); 26
 non-Google fonts were sorted by eye from rendered samples
 (`scripts/font_categories.py`).
 
+### Color
+
+Measured on the rendered design, photos included.
+
+| Measure | Level 1 | Level 3 | Level 5 | Meaning |
+|---|---|---|---|---|
+| Vividness (chroma) | 0.04 | 0.21 | 0.38 | Greys and muted tones → strong color |
+| Colorfulness | 26 | 63 | 100 | Hasler & Süsstrunk's measure of varied, vivid color |
+| Distinct colors | 5 | 6.6 | 8.3 | Colors covering at least 2% of the canvas |
+
+Agreement with human ratings on designs left out of the fit: rank agreement
++0.52, 79% within one level. Hue spread (one hue vs. many), lightness range
+and neon share were measured but didn't help; they're recorded for Tier 3.
+Known miss: warm beiges and tans read as calm but measure as mid-vivid.
+
+**Contrast check** (Integrity): text whose letters barely differ in lightness
+from what's right behind them (WCAG contrast ratio below 1.25, at any size).
+Only nearly invisible text counts. The web standard (3:1) flags 36% of
+professional templates, and a size-tiered rule still disagreed with the eye on
+8 of 12 designs: readable low-contrast text is a style choice. Text is measured
+against the non-text layers behind it, and shadow copies of the same words are
+skipped. Flags 2% of designs.
+
 ### Near-miss rules learned so far
 Each came from looking at real designs together:
 
@@ -211,6 +237,9 @@ Things Tier 1 deliberately doesn't judge, noted as they come up:
   small print.
 - **Four or more fonts**: flagged, but in professional templates it's a
   deliberate eclectic style (rows 56, 436).
+- **Faint background lettering** (rows 278, 295, 552, 597): a giant pale "10"
+  or "AI" behind the headline is texture, not text to read, but Tier 1 can't
+  tell it from text that disappears, so it's flagged as low contrast.
 
 ## Data
 
@@ -236,6 +265,9 @@ uv run python scripts/show_spacing.py --slips 6   # draw gaps and rhythm slips f
 uv run python scripts/fit_levels.py spacing ratings/spacing_round1_wireframe.csv
 uv run python scripts/measure.py typography # typography measurements across all designs
 uv run python scripts/contact_sheet.py --text-only --rows 0 378 184   # typography-only view
+uv run python scripts/measure.py color      # color measurements (renders each design)
+uv run python scripts/contact_sheet.py --mosaic --rows 12 40 77   # color-only view
+uv run python scripts/fit_levels.py color ratings/color_round1_mosaic.csv
 uv run pytest
 ```
 
@@ -248,7 +280,7 @@ ignores all three.
 desbench/
   data/      Design/Element format, Crello loader, renderer
   metrics/   Tier 1 measurements (geometry, alignment/arrangement, spacing,
-             typography; fonts.json = font kinds), level
+             typography, color; fonts.json = font kinds), level
              scoring (levels.py) and fitted targets (targets/*.json)
   judges/    Tier 2 model and Tier 3 judge (later)
   cli.py     `desbench download`, `desbench render`

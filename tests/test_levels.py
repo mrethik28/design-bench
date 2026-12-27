@@ -38,3 +38,10 @@ def test_spacing_targets_run_boring_to_fun():
     assert set(t) == {"edge_margin", "coverage", "gap_variety", "n_content"}
     assert t["edge_margin"].centers[0] > t["edge_margin"].centers[-1]  # generous -> tight
     assert t["coverage"].centers[0] < t["coverage"].centers[-1]  # empty -> filled
+
+
+def test_color_targets_run_boring_to_fun():
+    t = levels.load("color")
+    assert set(t) == {"chroma", "colorfulness", "n_colors"}
+    for measure in t.values():  # all three grow toward fun
+        assert measure.centers[0] < measure.centers[-1]

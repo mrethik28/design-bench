@@ -6,6 +6,10 @@
 --text-only shows typography only: every text layer in its real font, size,
 position and tilt, drawn black on white; photos, shapes and color removed.
 
+--mosaic shows color only: the design pixelated into big square blocks (about
+12 across the short side), so you see how much of each color there is and
+where, but nothing is readable.
+
 --wireframe shows arrangement only: text as dark blocks, photos as light boxes
 with a cross, tilt kept; no colors, fonts, images, decoration or backdrops. Use
 it to rate alignment without color and typography pulling the rating.
@@ -52,6 +56,19 @@ def _corners(box, el, scale):
     return pts
 
 
+MOSAIC_BLOCKS = 12  # blocks across the short side
+
+
+def mosaic(design: Design, max_side: int) -> Image.Image:
+    """Color only: big flat blocks, each the average color of its patch."""
+    img = render(design, max_side=max_side).convert("RGB")
+    block = max(1, min(img.size) // MOSAIC_BLOCKS)
+    small = img.resize(
+        (max(1, img.width // block), max(1, img.height // block)), Image.Resampling.BOX
+    )
+    return small.resize(img.size, Image.Resampling.NEAREST)
+
+
 def text_only(design: Design, max_side: int) -> Image.Image:
     """Text layers in their real font, size and position, black on white."""
     texts = []
@@ -89,6 +106,7 @@ def main() -> None:
     view = ap.add_mutually_exclusive_group()
     view.add_argument("--wireframe", action="store_true", help="arrangement only, no styling")
     view.add_argument("--text-only", action="store_true", help="typography only, no color")
+    view.add_argument("--mosaic", action="store_true", help="color only, nothing readable")
     args = ap.parse_args()
 
     ds = crello.load_parquet(crello.local_shards())
@@ -99,6 +117,8 @@ def main() -> None:
             img = wireframe(design, TILE)
         elif args.text_only:
             img = text_only(design, TILE)
+        elif args.mosaic:
+            img = mosaic(design, TILE)
         else:
             img = render(design, max_side=TILE).convert("RGB")
         tile = Image.new("RGB", (TILE, TILE + 30), (30, 30, 30))
