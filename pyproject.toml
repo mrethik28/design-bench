@@ -12,7 +12,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "ruff>=0.6"]
+dev = [
+    "matplotlib>=3.11.2",
+    "pandas>=3.1.2",
+    "pytest>=8.0",
+    "ruff>=0.6",
+]
 
 [project.scripts]
 desbench = "desbench.cli:main"
