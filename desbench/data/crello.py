@@ -76,6 +76,15 @@ def _label(features: Features, key: str, value: int) -> str | None:
     return None
 
 
+def _line_count(text_line: list[int]) -> int:
+    return max(text_line) + 1 if text_line else 0
+
+
+def _mostly(flags: list[bool]) -> bool:
+    """Crello stores bold/italic per character; most characters decide."""
+    return bool(flags) and sum(flags) > len(flags) / 2
+
+
 def row_to_design(row: dict, features: Features) -> Design:
     elements = []
     for i in range(row["length"]):
@@ -99,6 +108,12 @@ def row_to_design(row: dict, features: Features) -> Design:
                 if is_text
                 else None,
                 text_colors=list(row["text_color"][i]) if is_text else [],
+                line_count=_line_count(row["text_line"][i]) if is_text else 0,
+                bold=is_text and _mostly(row["font_bold"][i]),
+                italic=is_text and _mostly(row["font_italic"][i]),
+                all_caps=is_text and bool(row["capitalize"][i]),
+                line_height=float(row["line_height"][i]) if is_text else 1.0,
+                letter_spacing=float(row["letter_spacing"][i]) if is_text else 0.0,
             )
         )
 
