@@ -28,7 +28,7 @@ from dataclasses import asdict, dataclass, field
 from itertools import combinations
 
 from desbench.data.schema import Design, Element, ElementType
-from desbench.metrics.geometry import Box, is_rotated, layout_elements
+from desbench.metrics.geometry import Box, canvas_box, components, is_rotated, layout_elements
 
 EXACT_TOL = 0.004  # ≈ 4 px on a 1080 px canvas
 NEAR_MISS_TOL = 0.015  # ≈ 16 px on a 1080 px canvas
@@ -91,6 +91,7 @@ class AlignmentStats:
     horizontal_lines: int  # shared top / middle / bottom lines, incl. canvas middle
     aligned_share: float | None  # content elements on a vertical line; None if none upright
     near_miss_pairs: int  # unit pairs (or unit vs canvas center) that almost align
+    near_miss_slips: int  # near misses grouped by shared units: one misplaced unit = one slip
     near_miss_share: float  # share of content units involved in a near miss
     tilted_share: float  # elements tilted 1-80 degrees (playful)
     vertical_share: float  # elements turned to vertical, 80-90 degrees (tidy side text)
@@ -404,6 +405,19 @@ def near_misses(design: Design) -> list[NearMiss]:
     return _analyze(design).near_misses
 
 
+def slip_count(misses: list[NearMiss], canvas: Box) -> int:
+    """Near misses that share a unit are one slip: a block a few pixels off
+    usually near-misses several neighbours at once. Misses against the canvas
+    center link only through the unit, not through the canvas."""
+    ids: dict[Box, int] = {}
+    links = []
+    for m in misses:
+        a = ids.setdefault(m.a, len(ids))
+        b = ids.setdefault(m.b, len(ids)) if m.b != canvas else a
+        links.append((a, b))
+    return len(set(components(links).values()))
+
+
 def measure(design: Design) -> AlignmentStats:
     a = _analyze(design)
     n = len(a.elements)
@@ -443,6 +457,7 @@ def measure(design: Design) -> AlignmentStats:
         horizontal_lines=sum(len(ls) for ls in a.h_lines.values()),
         aligned_share=aligned_elements / content_elements if content_elements else None,
         near_miss_pairs=len(a.near_misses),
+        near_miss_slips=slip_count(a.near_misses, canvas_box(design)),
         near_miss_share=len(missed) / len(content) if content else 0.0,
         tilted_share=len(tilted) / n if n else 0.0,
         vertical_share=len(vertical) / n if n else 0.0,

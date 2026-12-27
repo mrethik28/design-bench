@@ -27,7 +27,7 @@ from PIL import Image, ImageDraw
 
 from desbench.data.schema import Design
 from desbench.metrics.alignment import CONTENT, Unit, _analyze
-from desbench.metrics.geometry import Box
+from desbench.metrics.geometry import Box, components
 
 EDGE_CROWDED = 0.015  # text closer than this share of the short side to an edge is crammed
 COLUMN_OVERLAP = 0.3  # share of the narrower unit two units must share to be neighbours
@@ -120,22 +120,6 @@ def rhythm_slips(gaps: list[Gap]) -> list[Gap]:
     return slips
 
 
-def _components(links: list[tuple[int, int]]) -> dict[int, int]:
-    """Union-find over linked ids: maps each id to its component's root."""
-    parent: dict[int, int] = {}
-
-    def find(i: int) -> int:
-        parent.setdefault(i, i)
-        while parent[i] != i:
-            parent[i] = parent[parent[i]]
-            i = parent[i]
-        return i
-
-    for a, b in links:
-        parent[find(a)] = find(b)
-    return {i: find(i) for i in list(parent)}
-
-
 def stacks(pairs: list[tuple[Unit, Unit, Gap]]) -> list[list[Gap]]:
     """Text-to-text gaps grouped into stacks: chains of blocks one below another
     (or side by side). Rhythm is only read within a stack: a gap in the
@@ -144,7 +128,7 @@ def stacks(pairs: list[tuple[Unit, Unit, Gap]]) -> list[list[Gap]]:
     groups = []
     for axis in ("y", "x"):
         chain = [(a, b, g) for a, b, g in text if g.axis == axis]
-        root = _components([(id(a), id(b)) for a, b, _ in chain])
+        root = components([(id(a), id(b)) for a, b, _ in chain])
         by_root: dict[int, list[Gap]] = {}
         for a, _, g in chain:
             by_root.setdefault(root[id(a)], []).append(g)

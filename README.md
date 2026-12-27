@@ -100,9 +100,11 @@ to rank (A is better than B), like a reward model in RLHF.
 
 - [x] **Integrity:** colliding letters and cut-off text (see below)
 
+- [x] **Integrity score:** every mistake check combined into one score (see
+  below)
+
 ### Now
-- [ ] **Scoring:** combine all Integrity checks into one score, and every
-  measurement into the per-level scorecard
+- [ ] **Scorecard:** every score for a design in one place
 
 ### Next
 - [ ] Scoring: measurements → 21 scores per design
@@ -225,6 +227,28 @@ lettering bleeding off the edge); they're kept because accidental overlaps are
 a common failure in generated designs. Tier 3 forgives the deliberate ones and
 Tier 2 learns the difference.
 
+### Integrity score
+
+A design starts at 1 and every mistake multiplies the score by (1 − its cost),
+so each extra mistake still hurts but the score never goes below 0. Costs follow
+how often a check is a real slip in professional work:
+
+| Cost | Checks |
+|---|---|
+| 0.20 | Nearly invisible text, unreadable text (words are lost) |
+| 0.15 | Near-miss alignment, squeezed lines |
+| 0.10 | Rhythm slips, cramped text, text crammed against an edge |
+| 0.05 | Colliding letters, cut-off text, four or more fonts (deliberate in templates; Tier 3 decides) |
+
+Near misses are counted per slip, not per pair: one block a few pixels off
+usually near-misses several neighbours at once.
+
+Across the 618 designs: 64% score 1, 25% score 0.80–0.95, 8% 0.60–0.80, 2%
+below 0.60. Near misses cause 64% of all lost score, being the most common real
+mistake. The score measures plain mistakes, not quality: deliberate chaos (row
+602, street art) sits at the bottom, and small-print near misses weigh as much
+as headline ones. Both are for Tier 3 to judge.
+
 ### Near-miss rules learned so far
 Each came from looking at real designs together:
 
@@ -290,6 +314,7 @@ uv run python scripts/measure.py color      # color measurements (renders each d
 uv run python scripts/contact_sheet.py --mosaic --rows 12 40 77   # color-only view
 uv run python scripts/fit_levels.py color ratings/color_round1_mosaic.csv
 uv run python scripts/measure.py integrity  # colliding and cut-off text
+uv run python scripts/score_integrity.py    # Integrity score for every design
 uv run pytest
 ```
 

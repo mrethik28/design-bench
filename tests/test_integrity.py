@@ -59,3 +59,16 @@ def test_text_covered_by_a_photo_on_top_is_cut_off():
 def test_photo_behind_text_does_not_cover_it():
     s = stats(photo(200, 0), text(100, 100))
     assert s.cut_off == 0 and s.max_covered == 0
+
+
+def test_score_starts_at_one_and_each_mistake_costs_its_share():
+    assert integrity.score({}) == 1
+    assert integrity.score({"near_misses": 1}) == 0.85
+    assert round(integrity.score({"near_misses": 2}), 4) == 0.7225  # 0.85 squared
+    assert round(integrity.score({"low_contrast": 1, "collisions": 1}), 2) == 0.76
+
+
+def test_every_check_has_a_cost():
+    d = Design("t", W, H, [text(100, 100)])
+    assert set(integrity.checks(d)) == set(integrity.COSTS)
+    assert integrity.score(integrity.checks(d)) == 1

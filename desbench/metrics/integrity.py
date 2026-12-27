@@ -119,3 +119,51 @@ def measure(design: Design) -> IntegrityStats:
         max_outside=max((o for _, o, _ in lost), default=0.0),
         max_covered=max((c for *_, c in lost), default=0.0),
     )
+
+
+# --- the Integrity score ---------------------------------------------------
+
+# What each mistake costs. A design starts at 1 and every mistake multiplies the
+# score by (1 - cost), so each extra mistake still hurts but the score never goes
+# below 0. Costs follow how often a check is a real slip in professional work:
+# the 0.05 checks are almost always deliberate there, and Tier 3 decides.
+COSTS = {
+    "low_contrast": 0.20,  # words lost
+    "tiny_text": 0.20,
+    "near_misses": 0.15,  # real slips, very visible (counted per slip, not per pair)
+    "tight_lines": 0.15,
+    "rhythm_slips": 0.10,  # real but subtler
+    "cramped": 0.10,
+    "edge_crowded": 0.10,
+    "collisions": 0.05,  # deliberate in templates, accidental in generated designs
+    "cut_off": 0.05,
+    "many_fonts": 0.05,
+}
+
+
+def checks(design: Design) -> dict[str, int]:
+    """How many times each Integrity check fires on the design."""
+    from desbench.metrics import alignment, color, spacing, typography
+
+    al, sp = alignment.measure(design), spacing.measure(design)
+    ty, co, ig = typography.measure(design), color.measure(design), measure(design)
+    return {
+        "low_contrast": co.low_contrast,
+        "tiny_text": ty.tiny_text,
+        "near_misses": al.near_miss_slips,
+        "tight_lines": ty.tight_lines,
+        "rhythm_slips": sp.rhythm_slips,
+        "cramped": sp.cramped,
+        "edge_crowded": sp.edge_crowded,
+        "collisions": ig.collisions,
+        "cut_off": ig.cut_off,
+        "many_fonts": int(ty.many_fonts),
+    }
+
+
+def score(counts: dict[str, int]) -> float:
+    """1 = no mistakes; each mistake multiplies by (1 - its cost)."""
+    out = 1.0
+    for check, n in counts.items():
+        out *= (1 - COSTS[check]) ** n
+    return out

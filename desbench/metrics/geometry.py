@@ -109,3 +109,19 @@ def layout_elements(design: Design) -> list[tuple[Element, Box]]:
             continue
         out.append((el, box))
     return out
+
+
+def components(links: list[tuple[int, int]]) -> dict[int, int]:
+    """Union-find over linked ids: maps each id to its component's root."""
+    parent: dict[int, int] = {}
+
+    def find(i: int) -> int:
+        parent.setdefault(i, i)
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for a, b in links:
+        parent[find(a)] = find(b)
+    return {i: find(i) for i in list(parent)}

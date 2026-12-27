@@ -257,3 +257,15 @@ def test_wide_element_cannot_hide_a_large_offset():
     # allow 18.5 px; the 1% canvas cap allows 10.
     assert stats(box(147, 100, width=740)).near_miss_pairs == 1  # center 517
     assert stats(box(136, 100, width=740)).near_miss_pairs == 0  # center 506
+
+
+def test_one_misplaced_block_is_one_slip():
+    from desbench.metrics.alignment import NearMiss, slip_count
+    from desbench.metrics.geometry import Box
+
+    canvas = Box(0, 0, 1000, 1000)
+    off, n1, n2, other = (Box(x, 0, x + 10, 10) for x in (100, 200, 300, 400))
+    misses = [NearMiss(off, n1, "x", "left", 3), NearMiss(off, n2, "x", "left", 3)]
+    assert slip_count(misses, canvas) == 1  # one block, two neighbours
+    misses.append(NearMiss(other, canvas, "x", "center_x", 4))
+    assert slip_count(misses, canvas) == 2  # unrelated miss against the canvas
