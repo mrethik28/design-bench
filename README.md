@@ -63,8 +63,9 @@ as inputs, without scoring them.
 **Tier 2** learns subtler problems from pairs of designs: a professional
 original vs. a damaged copy. The damage is chosen to *pass* every Tier 1 rule
 (swapped headline and body sizes, neat but meaningless re-layouts, borrowed
-palettes, a text block shrunk to cram in more words), so the model has to learn
-something beyond the rules. It's trained
+palettes, a text block shrunk to cram in more words, a text nudged into another
+text or partly off the canvas), so the model has to learn something beyond the
+rules. It's trained
 to rank (A is better than B), like a reward model in RLHF.
 
 **Tier 3** brings in taste:
@@ -97,8 +98,11 @@ to rank (A is better than B), like a reward model in RLHF.
 - [x] **Color:** nearly-invisible-text check and level targets fitted from 24
   mosaic ratings (see below)
 
+- [x] **Integrity:** colliding letters and cut-off text (see below)
+
 ### Now
-- [ ] **Integrity:** text collisions, text cut off; then combine everything
+- [ ] **Scoring:** combine all Integrity checks into one score, and every
+  measurement into the per-level scorecard
 
 ### Next
 - [ ] Scoring: measurements → 21 scores per design
@@ -207,6 +211,20 @@ professional templates, and a size-tiered rule still disagreed with the eye on
 against the non-text layers behind it, and shadow copies of the same words are
 skipped. Flags 2% of designs.
 
+### Colliding and cut-off text
+
+Measured on the letters' own pixels, not their boxes:
+- *Colliding letters*: over 5% of the smaller text's letters sit on another
+  text's letters (4% of designs).
+- *Cut-off text*: over 5% of a text's letters past the canvas edge or under a
+  photo or shape layered on top (2% of designs).
+
+Shadow copies of the same words are skipped. Every flag in the professional
+templates turned out deliberate (layered type, a mug in front of "BEER",
+lettering bleeding off the edge); they're kept because accidental overlaps are
+a common failure in generated designs. Tier 3 forgives the deliberate ones and
+Tier 2 learns the difference.
+
 ### Near-miss rules learned so far
 Each came from looking at real designs together:
 
@@ -237,6 +255,9 @@ Things Tier 1 deliberately doesn't judge, noted as they come up:
   small print.
 - **Four or more fonts**: flagged, but in professional templates it's a
   deliberate eclectic style (rows 56, 436).
+- **Deliberate layered type** (rows 39, 181, 422, 556): letters over letters,
+  objects in front of words, lettering bleeding off the edge. Flagged as
+  collisions or cut-off text.
 - **Faint background lettering** (rows 278, 295, 552, 597): a giant pale "10"
   or "AI" behind the headline is texture, not text to read, but Tier 1 can't
   tell it from text that disappears, so it's flagged as low contrast.
@@ -268,6 +289,7 @@ uv run python scripts/contact_sheet.py --text-only --rows 0 378 184   # typograp
 uv run python scripts/measure.py color      # color measurements (renders each design)
 uv run python scripts/contact_sheet.py --mosaic --rows 12 40 77   # color-only view
 uv run python scripts/fit_levels.py color ratings/color_round1_mosaic.csv
+uv run python scripts/measure.py integrity  # colliding and cut-off text
 uv run pytest
 ```
 
@@ -280,7 +302,7 @@ ignores all three.
 desbench/
   data/      Design/Element format, Crello loader, renderer
   metrics/   Tier 1 measurements (geometry, alignment/arrangement, spacing,
-             typography, color; fonts.json = font kinds), level
+             typography, color, integrity; fonts.json = font kinds), level
              scoring (levels.py) and fitted targets (targets/*.json)
   judges/    Tier 2 model and Tier 3 judge (later)
   cli.py     `desbench download`, `desbench render`
