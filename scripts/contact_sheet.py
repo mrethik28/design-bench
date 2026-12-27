@@ -3,6 +3,9 @@
     uv run python scripts/contact_sheet.py --rows 12 40 77 --out outputs/rate.png
     uv run python scripts/contact_sheet.py --rows 12 40 77 --wireframe
 
+--text-only shows typography only: every text layer in its real font, size,
+position and tilt, drawn black on white; photos, shapes and color removed.
+
 --wireframe shows arrangement only: text as dark blocks, photos as light boxes
 with a cross, tilt kept; no colors, fonts, images, decoration or backdrops. Use
 it to rate alignment without color and typography pulling the rating.
@@ -16,6 +19,7 @@ from __future__ import annotations
 import argparse
 import math
 import string
+from dataclasses import replace
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -48,6 +52,18 @@ def _corners(box, el, scale):
     return pts
 
 
+def text_only(design: Design, max_side: int) -> Image.Image:
+    """Text layers in their real font, size and position, black on white."""
+    texts = []
+    for el in design.elements:
+        if not el.is_text or el.image is None:
+            continue
+        ink = Image.new("RGBA", el.image.size, (0, 0, 0, 255))
+        ink.putalpha(el.image.convert("RGBA").getchannel("A"))
+        texts.append(replace(el, image=ink))
+    return render(design.with_elements(texts), max_side=max_side).convert("RGB")
+
+
 def wireframe(design: Design, max_side: int) -> Image.Image:
     scale = max_side / max(design.width, design.height)
     img = Image.new("RGB", (round(design.width * scale), round(design.height * scale)), "white")
@@ -70,7 +86,9 @@ def main() -> None:
     ap.add_argument("--rows", type=int, nargs="+", required=True)
     ap.add_argument("--cols", type=int, default=4)
     ap.add_argument("--out", default="outputs/contact_sheet.png")
-    ap.add_argument("--wireframe", action="store_true", help="arrangement only, no styling")
+    view = ap.add_mutually_exclusive_group()
+    view.add_argument("--wireframe", action="store_true", help="arrangement only, no styling")
+    view.add_argument("--text-only", action="store_true", help="typography only, no color")
     args = ap.parse_args()
 
     ds = crello.load_parquet(crello.local_shards())
@@ -79,6 +97,8 @@ def main() -> None:
         design = crello.row_to_design(ds[r], ds.features)
         if args.wireframe:
             img = wireframe(design, TILE)
+        elif args.text_only:
+            img = text_only(design, TILE)
         else:
             img = render(design, max_side=TILE).convert("RGB")
         tile = Image.new("RGB", (TILE, TILE + 30), (30, 30, 30))

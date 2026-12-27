@@ -41,6 +41,11 @@ class Element:
     text_align: str | None = None
     text_colors: list[str] = field(default_factory=list)  # per character
     line_count: int = 0  # rendered lines of text
+    bold: bool = False  # most characters bold
+    italic: bool = False  # most characters italic
+    all_caps: bool = False  # set to display in capitals (whatever was typed)
+    line_height: float = 1.0  # multiple of the font size
+    letter_spacing: float = 0.0  # extra space between letters, canvas pixels
 
     @property
     def right(self) -> float:

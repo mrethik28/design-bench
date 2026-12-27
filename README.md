@@ -40,6 +40,8 @@ typography with level 5 color is itself a mismatch).
   colliding with text, text cut off at the edge, unreadable contrast, text too
   small, edges that *almost* line up.
 - **Arrangement, Spacing, Typography, Color**: each scored at all five levels.
+  (Typography records its style signals without fitted levels for now; see
+  below.)
 
 That's 1 + 4 × 5 = **21 scores**. Each measurement gets a target value per
 level, fitted from human ratings. A design's score at a level is how close its
@@ -60,7 +62,8 @@ as inputs, without scoring them.
 **Tier 2** learns subtler problems from pairs of designs: a professional
 original vs. a damaged copy. The damage is chosen to *pass* every Tier 1 rule
 (swapped headline and body sizes, neat but meaningless re-layouts, borrowed
-palettes), so the model has to learn something beyond the rules. It's trained
+palettes, a text block shrunk to cram in more words), so the model has to learn
+something beyond the rules. It's trained
 to rank (A is better than B), like a reward model in RLHF.
 
 **Tier 3** brings in taste:
@@ -87,12 +90,14 @@ to rank (A is better than B), like a reward model in RLHF.
 - [x] **Spacing:** Integrity checks (crammed edges, rhythm slips, cramped text)
   and level targets fitted from 24 wireframe ratings (see below)
 
+- [x] **Typography:** Integrity checks and style signals, fonts sorted into
+  kinds via Google Fonts' categories (see below)
+
 ### Now
-- [ ] **Typography:** measurements and level ranges
+- [ ] **Color:** measurements and level ranges
 
 ### Next
-- [ ] Integrity: text collisions, contrast, minimum text size
-- [ ] Color: measurements and level ranges
+- [ ] Integrity: text collisions, text cut off, contrast
 - [ ] Scoring: measurements → 21 scores per design
 - [ ] Composition measurements for Tier 2 (balance, symmetry, focal point, grouping)
 - [ ] Tier 2: damaged-pair generator, ranking model
@@ -141,6 +146,41 @@ plenty of empty canvas; fun spacing fills the canvas and runs to the edges.
   the layout or between vertical and horizontal gaps (6% of designs).
 - *Cramped text*: blocks closer than 15% of their font size (5% of designs).
 
+### Typography
+
+Most of what makes typography work (whether fonts pair well, suit the message,
+put the important words biggest) can't be judged by rules, so Tier 1 does two
+modest things here.
+
+**Integrity checks:**
+- *Four or more fonts* (1% of designs). In professional templates these are
+  deliberately eclectic lettering designs; flagged anyway, for Tier 3 to forgive.
+- *Unreadable text*, below 0.8% of the short side (about 9 px on a 1080 px
+  post), and *squeezed lines*, line height under 0.8. Neither happens in
+  professional templates; they're safety nets for user- or AI-made designs.
+  A higher size limit (1.5%) flagged 20 designs, but only one (row 185, text
+  shrunk to cram it into a card) looked wrong by eye: small print is normal in
+  letterheads, resumes and logo taglines. Cramming goes to Tier 2.
+
+**Style signals**, recorded for Tier 3 to weigh. Shares are of the visible text
+area, so a headline counts more than small print:
+
+| Signal | Typical (median) | Meaning |
+|---|---|---|
+| Fonts | 2 | Distinct font families |
+| Size contrast | 3.4× | Largest text vs. smallest |
+| Headline scale | 13% | Largest text vs. the canvas's short side |
+| Capitals | 49% | Text set in capitals |
+| Spaced out | 0% (p90 32%) | Letter spacing over 0.1 of the font size |
+| Bold | 34% | Bold text |
+| Expressive fonts | 0% (p75 79%) | Display and handwriting fonts |
+
+No rating round: with most designs using one or two fonts, ratings would mostly
+reflect pairing and mood, which these signals can't explain. Font kinds come
+from [Google Fonts' metadata](https://fonts.google.com/metadata/fonts); 26
+non-Google fonts were sorted by eye from rendered samples
+(`scripts/font_categories.py`).
+
 ### Near-miss rules learned so far
 Each came from looking at real designs together:
 
@@ -169,6 +209,8 @@ Things Tier 1 deliberately doesn't judge, noted as they come up:
   decorative shapes, so it can't see the box; the vision model can.
 - **Small-print vs headline slips** (row 187): the same offset matters less in
   small print.
+- **Four or more fonts**: flagged, but in professional templates it's a
+  deliberate eclectic style (rows 56, 436).
 
 ## Data
 
@@ -192,6 +234,8 @@ uv run python scripts/fit_levels.py arrangement ratings/arrangement_round2_wiref
 uv run python scripts/measure.py spacing    # spacing measurements across all designs
 uv run python scripts/show_spacing.py --slips 6   # draw gaps and rhythm slips for review
 uv run python scripts/fit_levels.py spacing ratings/spacing_round1_wireframe.csv
+uv run python scripts/measure.py typography # typography measurements across all designs
+uv run python scripts/contact_sheet.py --text-only --rows 0 378 184   # typography-only view
 uv run pytest
 ```
 
@@ -203,7 +247,8 @@ ignores all three.
 ```
 desbench/
   data/      Design/Element format, Crello loader, renderer
-  metrics/   Tier 1 measurements (geometry, alignment/arrangement, spacing), level
+  metrics/   Tier 1 measurements (geometry, alignment/arrangement, spacing,
+             typography; fonts.json = font kinds), level
              scoring (levels.py) and fitted targets (targets/*.json)
   judges/    Tier 2 model and Tier 3 judge (later)
   cli.py     `desbench download`, `desbench render`
