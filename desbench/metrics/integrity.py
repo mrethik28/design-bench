@@ -145,8 +145,18 @@ def checks(design: Design) -> dict[str, int]:
     """How many times each Integrity check fires on the design."""
     from desbench.metrics import alignment, color, spacing, typography
 
-    al, sp = alignment.measure(design), spacing.measure(design)
-    ty, co, ig = typography.measure(design), color.measure(design), measure(design)
+    return counts(
+        alignment.measure(design),
+        spacing.measure(design),
+        typography.measure(design),
+        color.measure(design),
+        measure(design),
+    )
+
+
+def counts(al, sp, ty, co, ig) -> dict[str, int]:
+    """Integrity check counts from already-measured stats (alignment, spacing,
+    typography, color, integrity), so a scorecard measures each area once."""
     return {
         "low_contrast": co.low_contrast,
         "tiny_text": ty.tiny_text,

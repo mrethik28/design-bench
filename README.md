@@ -103,8 +103,10 @@ to rank (A is better than B), like a reward model in RLHF.
 - [x] **Integrity score:** every mistake check combined into one score (see
   below)
 
+- [x] **Scorecard:** every Tier 1 score for a design in one place (see below)
+
 ### Now
-- [ ] **Scorecard:** every score for a design in one place
+- [ ] Pull request: `tier1-rules` into `main`
 
 ### Next
 - [ ] Scoring: measurements → 21 scores per design
@@ -227,6 +229,30 @@ lettering bleeding off the edge); they're kept because accidental overlaps are
 a common failure in generated designs. Tier 3 forgives the deliberate ones and
 Tier 2 learns the difference.
 
+### Scorecard
+
+`uv run desbench score 0 378 556 --out outputs/scorecards` prints each design's
+scorecard and, with `--out`, saves the design next to it as a picture:
+
+- **Integrity**: the score and each mistake that cost it something.
+- **Arrangement, Spacing, Color**: how well the design fits each of the five
+  levels, the best fit, and a continuous reading (e.g. 2.9).
+- **Typography**: style signals (fonts, size contrast, capitals, bold, spacing,
+  display and script fonts).
+
+```
+Integrity  0.90
+  cramped text x1  (-10%)
+
+Style, boring 1 -> 5 fun     1     2     3     4     5   fits
+  Arrangement                0.87  0.74  0.58  0.41  0.27   1  (2.5)
+  Spacing                    0.74  0.86  0.87  0.77  0.63   3  (2.9)
+  Color                      0.35  0.50  0.68  0.81  0.75   4  (3.4)
+```
+
+The gym poster (row 0): strictly aligned, so Arrangement reads boring, while its
+vivid orange reads fun.
+
 ### Integrity score
 
 A design starts at 1 and every mistake multiplies the score by (1 − its cost),
@@ -315,6 +341,7 @@ uv run python scripts/contact_sheet.py --mosaic --rows 12 40 77   # color-only v
 uv run python scripts/fit_levels.py color ratings/color_round1_mosaic.csv
 uv run python scripts/measure.py integrity  # colliding and cut-off text
 uv run python scripts/score_integrity.py    # Integrity score for every design
+uv run desbench score 0 378 --out outputs/scorecards   # full Tier 1 scorecard
 uv run pytest
 ```
 
@@ -330,7 +357,8 @@ desbench/
              typography, color, integrity; fonts.json = font kinds), level
              scoring (levels.py) and fitted targets (targets/*.json)
   judges/    Tier 2 model and Tier 3 judge (later)
-  cli.py     `desbench download`, `desbench render`
+  scorecard.py  every Tier 1 score for a design, as text or a picture
+  cli.py     `desbench download`, `desbench render`, `desbench score`
 scripts/     exploration, measurement, rating and fitting tools
 ratings/     human ratings used to fit level targets
 tests/

@@ -44,6 +44,25 @@ def _render(args: argparse.Namespace) -> None:
         )
 
 
+def _score(args: argparse.Namespace) -> None:
+    from desbench.data import crello
+    from desbench.scorecard import picture, scorecard
+
+    ds = crello.load_parquet(crello.local_shards(args.split, Path(args.data)))
+    out = Path(args.out) if args.out else None
+    if out:
+        out.mkdir(parents=True, exist_ok=True)
+    for row in args.rows:
+        design = crello.row_to_design(ds[row], ds.features)
+        card = scorecard(design)
+        print(f"== row {row}  {design.id}  ({design.meta['format']})")
+        print(card.text(), end="\n\n")
+        if out:
+            picture(design, card).save(out / f"{row}_{design.id}.png")
+    if out:
+        print(f"pictures in {out}/")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="desbench", description="Graphic design quality benchmark"
@@ -67,6 +86,13 @@ def main(argv: list[str] | None = None) -> None:
         "--compare", action="store_true", help="also save the dataset preview next to each render"
     )
     p.set_defaults(func=_render)
+
+    p = sub.add_parser("score", help="Tier 1 scorecard for Crello designs")
+    p.add_argument("rows", type=int, nargs="+", help="row numbers in the local shard")
+    p.add_argument("--split", default="validation", choices=["train", "validation", "test"])
+    p.add_argument("--data", default="data/crello")
+    p.add_argument("--out", help="also save design + scorecard pictures here")
+    p.set_defaults(func=_score)
 
     args = parser.parse_args(argv)
     args.func(args)
