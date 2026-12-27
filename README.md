@@ -20,6 +20,7 @@ Every style-dependent score is computed at five levels:
 | 3 | In between | Café menu: tidy, with some playful touches |
 | 5 | Fun | Festival poster: tilted text, clashing colors, dense |
 
+In one line: **boring belongs in a professional setting; fun wouldn't.**
 Level 1 isn't worse than level 5, just calmer. For each area the five scores
 answer: *how good is this design if it was meant to be level N?* That gives a
 best-fit level per area, and whether the areas agree with each other (level 1
@@ -38,10 +39,17 @@ typography with level 5 color is itself a mismatch).
 - **Integrity** (one score, same at every level): plain mistakes. Text
   colliding with text, text cut off at the edge, unreadable contrast, text too
   small, edges that *almost* line up.
-- **Alignment, Spacing, Typography, Color**: each scored at all five levels.
+- **Arrangement, Spacing, Typography, Color**: each scored at all five levels.
 
-That's 1 + 4 × 5 = **21 scores**. Each measurement gets a target range per
-level, starting from the spread of real designs and tuned by eye.
+That's 1 + 4 × 5 = **21 scores**. Each measurement gets a target value per
+level, fitted from human ratings. A design's score at a level is how close its
+measurements sit to that level's targets.
+
+**How levels are rated.** Rating full-color designs mixes everything together:
+in a first round, color, fonts and imagery pulled ratings up by almost a full
+level on average. So each area is rated on a stripped-down view showing only
+what that area measures. For Arrangement that's a wireframe: text as dark
+blocks, photos as light boxes, tilt kept, no colors, fonts or decoration.
 
 Composition is deliberately *not* in Tier 1. Its parts can be measured
 (balance, symmetry), but whether it works depends on what's in the images: a
@@ -74,18 +82,36 @@ to rank (A is better than B), like a reward model in RLHF.
   own previews, so moved or resized layers render faithfully
 - [x] **Alignment near misses** (part of Integrity): tuned by eye against real
   designs; agrees with human judgment on 7/7 tuning and 8/9 fresh designs
+- [x] **Arrangement levels:** four measures with boring → fun targets fitted
+  from 24 wireframe ratings (see below)
 
 ### Now
-- [ ] **Alignment levels:** boring → fun ranges for alignment lines, share of
-  elements on a line, rotation, mixed text alignment
+- [ ] **Spacing:** measurements and level ranges
 
 ### Next
 - [ ] Integrity: text collisions, text cut off, contrast, minimum text size
-- [ ] Spacing, Typography, Color: measurements and level ranges
+- [ ] Typography, Color: measurements and level ranges
 - [ ] Scoring: measurements → 21 scores per design
 - [ ] Composition measurements for Tier 2 (balance, symmetry, focal point, grouping)
 - [ ] Tier 2: damaged-pair generator, ranking model
 - [ ] Tier 3: human preference study, VLM judge, argument loop
+
+### Arrangement
+
+| Measure | Level 1 | Level 3 | Level 5 | Meaning |
+|---|---|---|---|---|
+| Distinct positions | 0.38 | 0.62 | 0.87 | Boring reuses a few alignment lines; fun places things independently |
+| Share on a line | 0.91 | 0.82 | 0.72 | More elements off-line toward fun (weak signal) |
+| Largest tilt | 0° | 2° | 5° | Tilt appears toward the fun end |
+| Straddling text | 4% | 23% | 42% | Text partly over photos or over other text |
+
+Agreement with human ratings on designs left out of the fit: rank agreement
++0.49, 83% of designs within one level. It separates orderly from playful well
+but blurs levels 2-4; more ratings or better measures would sharpen it.
+
+What the ratings taught us: tilt alone isn't playful (two blocks tilted the
+same way read as a tidy stack), tilt plus overlap is; and decoration is left
+out because playfulness there is styling, not arrangement.
 
 ### Near-miss rules learned so far
 Each came from looking at real designs together:
@@ -124,6 +150,8 @@ uv run desbench render -n 20 --compare      # rebuild designs from their layers
 uv run python scripts/explode_design.py     # unpack designs into per-layer images
 uv run python scripts/measure.py alignment  # measure all designs, print spread
 uv run python scripts/show_near_misses.py --sample 9   # draw near misses for review
+uv run python scripts/contact_sheet.py --wireframe --rows 12 40 77   # blind rating sheet
+uv run python scripts/fit_levels.py arrangement ratings/arrangement_round2_wireframe.csv
 uv run pytest
 ```
 
@@ -135,9 +163,11 @@ ignores all three.
 ```
 desbench/
   data/      Design/Element format, Crello loader, renderer
-  metrics/   Tier 1 measurements (geometry helpers, alignment)
+  metrics/   Tier 1 measurements (geometry, alignment/arrangement), level
+             scoring (levels.py) and fitted targets (targets/*.json)
   judges/    Tier 2 model and Tier 3 judge (later)
   cli.py     `desbench download`, `desbench render`
-scripts/     exploration, measurement and review tools
+scripts/     exploration, measurement, rating and fitting tools
+ratings/     human ratings used to fit level targets
 tests/
 ```

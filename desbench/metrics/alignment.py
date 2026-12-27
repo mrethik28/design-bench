@@ -41,12 +41,16 @@ NEAR_REL = 0.4  # a near miss must also be under this share of the smaller unit'
 # Grouping side-by-side elements into one unit.
 ROW_OVERLAP = 0.5  # share of the shorter element's height the two must share
 ROW_GAP = 0.6  # max horizontal gap, as a share of the shorter element's height
+SUPERSCRIPT = 0.25  # a deeply overlapping element this much smaller still joins
 ICON_HEIGHT = 1.5  # a non-text element joins text only if at most this × the text height
 
 X_EDGES = {"left": lambda b: b.left, "center_x": lambda b: b.cx, "right": lambda b: b.right}
 Y_EDGES = {"top": lambda b: b.top, "center_y": lambda b: b.cy, "bottom": lambda b: b.bottom}
 CONTENT = (ElementType.TEXT, ElementType.IMAGE, ElementType.SVG_MASK)
 
+STRADDLE_RANGE = (0.05, 0.95)  # share of a text's area over a photo that counts as straddling
+TEXT_OVERLAP = 0.25  # overlap with other text, as a share of the smaller, that counts
+VERTICAL_FROM = 80  # degrees: a turn this large reads as vertical text, not a tilt
 CANVAS = -1  # index of the virtual canvas unit in line memberships
 
 
@@ -80,13 +84,18 @@ class AlignmentStats:
     n_upright: int  # of those, not rotated; only these are checked for alignment
     n_units: int  # upright elements after grouping side-by-side ones
     vertical_lines: int  # shared left / center / right lines, incl. canvas center
+    positions_per_unit: (
+        float | None
+    )  # distinct horizontal positions / content units; None if none upright
     horizontal_lines: int  # shared top / middle / bottom lines, incl. canvas middle
-    aligned_share: float  # upright elements whose unit sits on a vertical line
+    aligned_share: float | None  # content elements on a vertical line; None if none upright
     near_miss_pairs: int  # unit pairs (or unit vs canvas center) that almost align
     near_miss_share: float  # share of content units involved in a near miss
-    rotated_share: float  # elements tilted by at least 1 degree
-    max_rotation: float  # largest tilt in degrees (0-90)
+    tilted_share: float  # elements tilted 1-80 degrees (playful)
+    vertical_share: float  # elements turned to vertical, 80-90 degrees (tidy side text)
+    max_tilt: float  # largest tilt in degrees, vertical elements excluded (0-80)
     text_align_kinds: int  # distinct alignments among multi-line text blocks
+    straddle_share: float  # text partly over a photo or overlapping other text (see _straddles)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -108,8 +117,13 @@ def _same_row(a: tuple[Element, Box], b: tuple[Element, Box]) -> bool:
             return False
     v_overlap = min(ba.bottom, bb.bottom) - max(ba.top, bb.top)
     h_gap = max(ba.left, bb.left) - min(ba.right, bb.right)
-    # h_gap < 0 means the two touch or overlap sideways (tight or superscript text).
-    return v_overlap >= ROW_OVERLAP * shorter and h_gap <= ROW_GAP * shorter
+    if v_overlap < ROW_OVERLAP * shorter or h_gap > ROW_GAP * shorter:
+        return False
+    if h_gap >= -ROW_GAP * shorter:
+        return True  # side by side, touching or slightly overlapping (tight text)
+    # Overlapping deeply: a small mark tucked onto a big one ("40" + "%") still
+    # reads as one unit; two comparable blocks crashing together is layering.
+    return min(ba.area, bb.area) <= SUPERSCRIPT * max(ba.area, bb.area)
 
 
 def _intended_x_edges(members: list[Element]) -> frozenset[str]:
@@ -207,7 +221,16 @@ def _axis_lines(
     """Lines per edge kind. The canvas joins the center lines only."""
     out = {}
     for kind, edge in edges.items():
-        slack = (lambda u: 0.0) if kind.startswith("center") else (lambda u: u.slack)
+        if kind.startswith("center"):  # same rule as near misses: relative to own size
+            size = (lambda u: u.box.width) if kind == "center_x" else (lambda u: u.box.height)
+
+            def slack(u, size=size):
+                return CENTER_REL * size(u)
+        else:
+
+            def slack(u):
+                return u.slack
+
         entries = [
             (edge(u.box), i, slack(u))
             for i, u in enumerate(units)
@@ -311,6 +334,40 @@ def _near_misses(
     return misses
 
 
+# --- straddling ----------------------------------------------------------------
+
+
+def _straddles(elements: list[tuple[Element, Box]], units: list[Unit]) -> float:
+    """Share of text elements sitting partly over a photo or over other text.
+
+    Text half on, half off a photo (or crossing its edge) is a playful choice;
+    text fully inside a photo is an ordinary caption and doesn't count, nor
+    does text beside it. Text over text counts when they overlap by a real
+    amount (TEXT_OVERLAP), so tightly set lines whose boxes touch don't.
+    Elements grouped into one unit ("40" + "%") never count against each other.
+    """
+    unit_of = {id(e): n for n, u in enumerate(units) for e in u.members}
+    content = [(e, b) for e, b in elements if e.type in CONTENT]
+    texts = [(e, b) for e, b in content if e.is_text]
+    lo, hi = STRADDLE_RANGE
+    count = 0
+    for e, b in texts:
+        for e2, b2 in content:
+            if e2 is e or (id(e) in unit_of and unit_of.get(id(e2)) == unit_of[id(e)]):
+                continue
+            inter = b.intersect(b2).area
+            if inter <= 0 or b.area <= 0:
+                continue
+            if e2.is_text:
+                hit = inter / min(b.area, b2.area) > TEXT_OVERLAP
+            else:
+                hit = lo < inter / b.area < hi
+            if hit:
+                count += 1
+                break
+    return count / len(texts) if texts else 0.0
+
+
 # --- public --------------------------------------------------------------------
 
 
@@ -344,27 +401,45 @@ def measure(design: Design) -> AlignmentStats:
     a = _analyze(design)
     n = len(a.elements)
 
-    on_vertical = {i for ls in a.v_lines.values() for line in ls for i in line} - {CANVAS}
+    # Structure is judged on content (text, photos): decoration is taste.
+    content_idx = {i for i, u in enumerate(a.units) if u.is_content and not u.large}
+    content = [a.units[i] for i in sorted(content_idx)]
+    on_vertical = {i for ls in a.v_lines.values() for line in ls for i in line} & content_idx
+    content_elements = sum(len(u.members) for u in content)
     aligned_elements = sum(len(a.units[i].members) for i in on_vertical)
-
-    content = [u for u in a.units if u.is_content and not u.large]
     content_boxes = {id(u.box) for u in content}
     missed = {id(b) for m in a.near_misses for b in (m.a, m.b) if id(b) in content_boxes}
 
     tilts = [min(el.angle % 360, 360 - el.angle % 360) for el, _ in a.elements]
     tilts = [min(t, 180 - t) for t in tilts]  # 170° reads as a 10° tilt
+    tilted = [t for t in tilts if 1 <= t < VERTICAL_FROM]
+    vertical = [t for t in tilts if t >= VERTICAL_FROM]
+    v_lines = sum(len(ls) for ls in a.v_lines.values())
+    # Distinct horizontal positions of content. Each content unit takes its
+    # main vertical line (the one shared with the most units); positions are
+    # the main lines in use plus one per unit on no line. Low = a few lines
+    # carry everything (strict); 1.0 = every unit placed on its own (loose).
+    all_lines = [line for ls in a.v_lines.values() for line in ls]
+    main_lines = {
+        max((n for n, line in enumerate(all_lines) if i in line), key=lambda n: len(all_lines[n]))
+        for i in on_vertical
+    }
+    positions = len(main_lines) + len(content) - len(on_vertical)
     multiline = {el.text_align for el, _ in a.elements if el.is_text and el.line_count >= 2}
 
     return AlignmentStats(
         n_elements=n,
         n_upright=len(a.upright),
         n_units=len(a.units),
-        vertical_lines=sum(len(ls) for ls in a.v_lines.values()),
+        vertical_lines=v_lines,
+        positions_per_unit=positions / len(content) if content else None,
         horizontal_lines=sum(len(ls) for ls in a.h_lines.values()),
-        aligned_share=aligned_elements / len(a.upright) if a.upright else 0.0,
+        aligned_share=aligned_elements / content_elements if content_elements else None,
         near_miss_pairs=len(a.near_misses),
         near_miss_share=len(missed) / len(content) if content else 0.0,
-        rotated_share=(n - len(a.upright)) / n if n else 0.0,
-        max_rotation=max(tilts, default=0.0),
+        tilted_share=len(tilted) / n if n else 0.0,
+        vertical_share=len(vertical) / n if n else 0.0,
+        max_tilt=max(tilted, default=0.0),
         text_align_kinds=len(multiline),
+        straddle_share=_straddles(a.elements, a.units),
     )

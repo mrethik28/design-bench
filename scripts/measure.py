@@ -52,7 +52,7 @@ def main() -> None:
     for key in rows[0]:
         if key in ("row", "id", "format"):
             continue
-        vals = np.array([r[key] for r in rows], dtype=float)
+        vals = np.array([r[key] for r in rows if r[key] is not None], dtype=float)
         pcts = np.percentile(vals, PERCENTILES)
         zero = (vals == 0).mean() * 100
         print(f"{key:<20}" + "".join(f"{v:>8.2f}" for v in pcts) + f"{zero:>7.0f}%")

@@ -141,11 +141,30 @@ def test_backdrop_is_ignored():
     assert stats(backdrop, box(100, 100), box(100, 300)).n_elements == 2
 
 
-def test_rotated_elements_counted_but_not_aligned():
-    s = stats(box(100, 100), box(100, 300, angle=-12), box(100, 600, angle=170))
+def test_tilted_and_vertical_elements_are_counted_separately():
+    s = stats(
+        box(100, 100),
+        box(100, 300, angle=-12),
+        box(100, 600, angle=170),  # reads as a 10 degree tilt
+        box(800, 100, angle=90),  # vertical side text
+    )
     assert s.n_upright == 1
-    assert round(s.rotated_share, 2) == 0.67
-    assert s.max_rotation == 12
+    assert s.tilted_share == 0.5
+    assert s.vertical_share == 0.25
+    assert s.max_tilt == 12
+
+
+def test_positions_per_unit_is_low_when_positions_are_reused():
+    column = stats(*(box(100, 100 + 100 * i) for i in range(5)))
+    scattered = stats(*(box(50 + 120 * i, 100 + 100 * i, width=60) for i in range(5)))
+    assert column.positions_per_unit == 0.2  # one column for five units
+    assert scattered.positions_per_unit == 1.0
+
+
+def test_positions_per_unit_stays_within_zero_and_one():
+    # Units sharing a left edge and a canvas-centered line: one main line each.
+    s = stats(box(400, 100, width=200), box(400, 300, width=200), box(420, 500, width=160))
+    assert 0 < s.positions_per_unit <= 1
 
 
 def test_mixed_alignment_counts_only_multiline_text():
@@ -210,3 +229,24 @@ def test_single_line_alignment_setting_is_ignored():
     # One line hugs its box, so "left" is invisible: its center still counts.
     s = stats(box(407, 100, text_align="left", line_count=1))  # center 507
     assert s.near_miss_pairs == 1
+
+
+def test_text_half_over_a_photo_straddles():
+    photo = box(300, 300, width=400, height=300, type=ElementType.IMAGE)
+    half_on = box(200, 400, width=200)  # left half off the photo
+    inside = box(400, 400, width=200)  # fully inside: an ordinary caption
+    assert stats(photo, half_on).straddle_share == 1.0
+    assert stats(photo, inside).straddle_share == 0.0
+
+
+def test_touching_text_lines_do_not_straddle():
+    # Tightly set lines whose boxes overlap by a sliver.
+    s = stats(box(100, 100, height=50), box(100, 145, height=50))
+    assert s.straddle_share == 0.0
+    assert stats(box(100, 100, height=50), box(150, 110, height=50)).straddle_share == 1.0
+
+
+def test_line_measures_not_applicable_when_all_content_is_tilted():
+    s = stats(box(100, 100, angle=10), box(100, 300, angle=10))
+    assert s.positions_per_unit is None
+    assert s.aligned_share is None
