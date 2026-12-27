@@ -84,13 +84,15 @@ to rank (A is better than B), like a reward model in RLHF.
   designs; agrees with human judgment on 7/7 tuning and 8/9 fresh designs
 - [x] **Arrangement levels:** four measures with boring → fun targets fitted
   from 24 wireframe ratings (see below)
+- [x] **Spacing:** Integrity checks (crammed edges, rhythm slips, cramped text)
+  and level targets fitted from 24 wireframe ratings (see below)
 
 ### Now
-- [ ] **Spacing:** measurements and level ranges
+- [ ] **Typography:** measurements and level ranges
 
 ### Next
-- [ ] Integrity: text collisions, text cut off, contrast, minimum text size
-- [ ] Typography, Color: measurements and level ranges
+- [ ] Integrity: text collisions, contrast, minimum text size
+- [ ] Color: measurements and level ranges
 - [ ] Scoring: measurements → 21 scores per design
 - [ ] Composition measurements for Tier 2 (balance, symmetry, focal point, grouping)
 - [ ] Tier 2: damaged-pair generator, ranking model
@@ -113,6 +115,32 @@ What the ratings taught us: tilt alone isn't playful (two blocks tilted the
 same way read as a tidy stack), tilt plus overlap is; and decoration is left
 out because playfulness there is styling, not arrangement.
 
+### Spacing
+
+| Measure | Level 1 | Level 3 | Level 5 | Meaning |
+|---|---|---|---|---|
+| Nearest text to an edge | 18% | 10% | 2% | Share of the short side: generous borders → pushed to the edge |
+| Canvas covered | 18% | 42% | 66% | Lots of empty space → filled canvas |
+| Gap variety | 0.56 | 0.72 | 0.87 | Even gaps → varied gaps |
+| Content pieces | 4 | 6 | 8 | Few pieces → many |
+
+Agreement with human ratings on designs left out of the fit: rank agreement
++0.73, 71% within one level. It ranks designs well; predicted levels bunch a
+little toward the middle (a side effect of averaging), which a calibration step
+can stretch back out.
+
+What the ratings taught us: by eye, boring spacing is generous margins and
+plenty of empty canvas; fun spacing fills the canvas and runs to the edges.
+
+**Spacing Integrity checks** (same at every level):
+- *Text crammed against an edge*: closer than 1.5% of the short side (4% of designs).
+- *Rhythm slips*: within one stack of text, a gap just off a spacing used at
+  least twice (24, 24, 24, 31 flags the 31). Gaps within 15% count as the same
+  spacing, so only slips visible at first sight are flagged; more than 30% off
+  reads as a deliberate section break. Never compared across unrelated parts of
+  the layout or between vertical and horizontal gaps (6% of designs).
+- *Cramped text*: blocks closer than 15% of their font size (5% of designs).
+
 ### Near-miss rules learned so far
 Each came from looking at real designs together:
 
@@ -122,7 +150,8 @@ Each came from looking at real designs together:
 4. Alignment lines can't drift; two lines of the same kind a few px apart is a miss.
 5. Edges get extra tolerance for large text, whose letters carry side spacing.
 6. Centering is judged relative to the element's own width: a wide line 6 px
-   off looks fine, a short word 7 px off doesn't.
+   off looks fine, a short word 7 px off doesn't. Capped at 1% of the canvas,
+   so a very wide element can't hide a large offset ("HOMELESS", 17 px off).
 7. The canvas's horizontal center is a target; its vertical middle isn't
    (designers sit content above it, at the optical center).
 8. In multi-line text, the alignment setting says which edge was placed on
@@ -132,6 +161,14 @@ Each came from looking at real designs together:
 
 **Known disagreement:** small print a little off center is flagged as strongly
 as a headline (the forests design, row 187). Accepted for now; Tier 3 weighs it.
+
+### Left for Tier 3
+Things Tier 1 deliberately doesn't judge, noted as they come up:
+- **Text overflowing a decorative box** (row 81, "Nothing haunts us"): a
+  deliberate, eye-catching choice that should be flagged. Tier 1 ignores
+  decorative shapes, so it can't see the box; the vision model can.
+- **Small-print vs headline slips** (row 187): the same offset matters less in
+  small print.
 
 ## Data
 
@@ -152,6 +189,9 @@ uv run python scripts/measure.py alignment  # measure all designs, print spread
 uv run python scripts/show_near_misses.py --sample 9   # draw near misses for review
 uv run python scripts/contact_sheet.py --wireframe --rows 12 40 77   # blind rating sheet
 uv run python scripts/fit_levels.py arrangement ratings/arrangement_round2_wireframe.csv
+uv run python scripts/measure.py spacing    # spacing measurements across all designs
+uv run python scripts/show_spacing.py --slips 6   # draw gaps and rhythm slips for review
+uv run python scripts/fit_levels.py spacing ratings/spacing_round1_wireframe.csv
 uv run pytest
 ```
 
@@ -163,7 +203,7 @@ ignores all three.
 ```
 desbench/
   data/      Design/Element format, Crello loader, renderer
-  metrics/   Tier 1 measurements (geometry, alignment/arrangement), level
+  metrics/   Tier 1 measurements (geometry, alignment/arrangement, spacing), level
              scoring (levels.py) and fitted targets (targets/*.json)
   judges/    Tier 2 model and Tier 3 judge (later)
   cli.py     `desbench download`, `desbench render`

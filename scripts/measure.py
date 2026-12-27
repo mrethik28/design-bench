@@ -15,9 +15,9 @@ from pathlib import Path
 import numpy as np
 
 from desbench.data import crello
-from desbench.metrics import alignment
+from desbench.metrics import alignment, spacing
 
-METRICS = {"alignment": alignment.measure}
+METRICS = {"alignment": alignment.measure, "spacing": spacing.measure}
 PERCENTILES = (10, 25, 50, 75, 90)
 
 

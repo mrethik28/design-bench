@@ -31,3 +31,10 @@ def test_arrangement_targets_load_and_run_boring_to_fun():
     assert set(t) == {"positions_per_unit", "aligned_share", "max_tilt", "straddle_share"}
     assert t["positions_per_unit"].centers[0] < t["positions_per_unit"].centers[-1]
     assert t["aligned_share"].centers[0] > t["aligned_share"].centers[-1]
+
+
+def test_spacing_targets_run_boring_to_fun():
+    t = levels.load("spacing")
+    assert set(t) == {"edge_margin", "coverage", "gap_variety", "n_content"}
+    assert t["edge_margin"].centers[0] > t["edge_margin"].centers[-1]  # generous -> tight
+    assert t["coverage"].centers[0] < t["coverage"].centers[-1]  # empty -> filled

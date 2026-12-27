@@ -250,3 +250,10 @@ def test_line_measures_not_applicable_when_all_content_is_tilted():
     s = stats(box(100, 100, angle=10), box(100, 300, angle=10))
     assert s.positions_per_unit is None
     assert s.aligned_share is None
+
+
+def test_wide_element_cannot_hide_a_large_offset():
+    # Like "HOMELESS": 740 px wide, 17 px off center. 2.5% of its width would
+    # allow 18.5 px; the 1% canvas cap allows 10.
+    assert stats(box(147, 100, width=740)).near_miss_pairs == 1  # center 517
+    assert stats(box(136, 100, width=740)).near_miss_pairs == 0  # center 506

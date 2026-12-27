@@ -36,6 +36,7 @@ MIN_EXACT_PX = 3.0  # floor: layer pixels are only this precise on small canvase
 GLYPH_SLACK = 0.1  # extra edge tolerance per px of font size, for letter side spacing
 LARGE_SHAPE = 0.2  # non-text units over this share of the canvas frame the layout
 CENTER_REL = 0.025  # centering tolerance as a share of the element's own size
+CENTER_CAP = 0.01  # ...but never more than this share of the canvas: an offset is still an offset
 NEAR_REL = 0.4  # a near miss must also be under this share of the smaller unit's size
 
 # Grouping side-by-side elements into one unit.
@@ -215,6 +216,12 @@ def _lines(entries: list[tuple[float, int, float]], base_tol: float) -> list[set
     return lines
 
 
+def _center_tol(size: float, dim: float) -> float:
+    """Centering is judged relative to the element (a wide line a few px off looks
+    fine, a short word doesn't), capped so a wide element can't hide a big offset."""
+    return min(CENTER_REL * size, CENTER_CAP * dim)
+
+
 def _axis_lines(
     units: list[Unit], edges: dict, canvas: Box, dim: float
 ) -> dict[str, list[set[int]]]:
@@ -225,7 +232,7 @@ def _axis_lines(
             size = (lambda u: u.box.width) if kind == "center_x" else (lambda u: u.box.height)
 
             def slack(u, size=size):
-                return CENTER_REL * size(u)
+                return _center_tol(size(u), dim)
         else:
 
             def slack(u):
@@ -259,7 +266,7 @@ def _pair_tols(a: Unit, b: Unit | None, axis: str, kind: str, dim: float) -> tup
     extent = (lambda u: u.box.width) if axis == "x" else (lambda u: u.box.height)
     size = min(extent(a), extent(b)) if b else extent(a)
     if kind.startswith("center"):
-        exact = max(_exact_tol(dim), CENTER_REL * size)
+        exact = max(_exact_tol(dim), _center_tol(size, dim))
     else:  # letter side spacing shifts edges, not centers
         exact = max(_exact_tol(dim), a.slack, b.slack if b else 0.0)
     near = min(max(NEAR_MISS_TOL * dim, 2 * exact), NEAR_REL * size)
